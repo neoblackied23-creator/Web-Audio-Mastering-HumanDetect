@@ -67,7 +67,7 @@ ipcMain.handle('lyric-transcriber-setup',async()=>{
     if(r.code!==0)return {success:false,error:'ensurepip failed: '+(r.err||r.out).slice(-2200)};
     r=await runProcess(py,['-m','pip','install','--upgrade','pip','setuptools','wheel'],{cwd:dir});
     if(r.code!==0)return {success:false,error:'pip setup failed: '+(r.err||r.out).slice(-2200)};
-    r=await runProcess(py,['-m','pip','install','--no-cache-dir','faster-whisper==1.1.1'],{cwd:dir});
+    r=await runProcess(py,['-m','pip','install','--no-cache-dir','faster-whisper==1.1.1','requests'],{cwd:dir});
     if(r.code!==0)return {success:false,error:'faster-whisper install failed: '+(r.err||r.out).slice(-4000)};
     ensureLyricScript();
     const s=lyricStatusSync();

@@ -31,7 +31,12 @@ function lyricPy(){return path.join(lyricLabDir(),'.venv','Scripts','python.exe'
 function lyricScript(){return path.join(lyricLabDir(),'transcribe.py');}
 function ensureLyricScript(){
   const code=[
-    'import sys,json',
+    'import json, os, sys',
+    'from pathlib import Path',
+    'cache = Path(__file__).resolve().parent / "model_cache"',
+    'os.environ["HF_HOME"] = str(cache)',
+    'os.environ["HF_HUB_CACHE"] = str(cache / "hub")',
+    'os.environ["HF_XET_CACHE"] = str(cache / "xet")',
     'from faster_whisper import WhisperModel',
     'path=sys.argv[1]',
     'lang=None if len(sys.argv)<3 or sys.argv[2] in ("","auto","null") else sys.argv[2]',

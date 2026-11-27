@@ -41,12 +41,20 @@ function ensureLyricScript(){
     'path=sys.argv[1]',
     'lang=None if len(sys.argv)<3 or sys.argv[2] in ("","auto","null") else sys.argv[2]',
     'model=WhisperModel("small", device="cpu", compute_type="int8")',
-    'segments,info=model.transcribe(path, language=lang, vad_filter=True, beam_size=5)',
-    'rows=[]',
-    'for s in segments:',
-    '    rows.append({"start":float(s.start),"end":float(s.end),"text":s.text.strip()})',
+    'def transcribe(vad):',
+    '    segments, info = model.transcribe(path, language=lang, vad_filter=vad, beam_size=5, condition_on_previous_text=False)',
+    '    rows = [{"start":float(s.start),"end":float(s.end),"text":s.text.strip()} for s in segments if s.text.strip()]',
+    '    duration = sum(row["end"] - row["start"] for row in rows)',
+    '    return rows, info, duration',
+    'rows, info, duration = transcribe(True)',
+    'retried = duration < min(30, info.duration * 0.15)',
+    'if retried:',
+    '    retry_rows, retry_info, retry_duration = transcribe(False)',
+    '    if retry_duration > duration:',
+    '        rows, info, duration = retry_rows, retry_info, retry_duration',
+    'partial = retried',
     'text="\\n".join(r["text"] for r in rows if r["text"])',
-    'print(json.dumps({"text":text,"segments":rows,"language":getattr(info,"language",None),"language_probability":float(getattr(info,"language_probability",0.0) or 0.0)},ensure_ascii=False))'
+    'print(json.dumps({"text":text,"segments":rows,"language":getattr(info,"language",None),"language_probability":float(getattr(info,"language_probability",0.0) or 0.0),"partial":partial},ensure_ascii=False))'
   ].join('\n')+'\n';
   fs.mkdirSync(lyricLabDir(),{recursive:true});fs.writeFileSync(lyricScript(),code,'utf8');return lyricScript();
 }
@@ -85,7 +93,7 @@ ipcMain.handle('lyric-transcribe',async(e,payload)=>{
     if(!filePath||!fs.existsSync(filePath))return {success:false,error:'Audio file not found'};
     const s=lyricStatusSync();if(!s.available)return {success:false,error:(s.reason||'Whisper unavailable')+'. Click Install/Update Whisper first.'};
     ensureLyricScript();
-    const args=[lyricScript(),filePath,String(language||'auto')];
+    const args=[lyricScript(),filePath,String(language||'auto').trim().toLowerCase().replace(/^min(?:ang(?:kabau)?)?$/, 'id')];
     const r=await runProcess(s.python,args,{cwd:s.dir||lyricLabDir()});
     if(r.code!==0)return {success:false,error:(r.err||r.out).slice(-5000)};
     const lines=(r.out||'').trim().split(/\r?\n/).filter(Boolean);let data=null;

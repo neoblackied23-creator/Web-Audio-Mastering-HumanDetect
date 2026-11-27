@@ -66,7 +66,7 @@ export function mountLyricLabPanel(opts={}){
   const toggle=document.createElement('button');toggle.className='ll-toggle';toggle.textContent='Lyric Lab';document.body.appendChild(toggle);
   const root=document.createElement('section');root.className='ll-panel';
   root.innerHTML=`<div class="ll-head"><div><b>Lyric Lab</b><div class="ll-status">v3.7 • transcription + lyric naturalness analysis + AI-assisted polish</div></div><button class="ll-close">×</button></div>
-  <div class="ll-row"><button class="ll-btn" id="ll-check">Check Transcriber</button><button class="ll-btn" id="ll-setup">Install/Update Whisper</button><button class="ll-btn main" id="ll-extract">EXTRACT LYRICS</button><button class="ll-btn" id="ll-paste">PASTE LYRICS</button><button class="ll-btn" id="ll-clear">Clear</button><label><input id="ll-use-vocals" type="checkbox" checked> Prefer vocals stem</label><label>Language <input id="ll-lang" value="auto" style="width:62px"></label></div>
+  <div class="ll-row"><button class="ll-btn" id="ll-check">Check Transcriber</button><button class="ll-btn" id="ll-setup">Install/Update Whisper</button><button class="ll-btn main" id="ll-extract">EXTRACT LYRICS</button><button class="ll-btn" id="ll-paste">PASTE LYRICS</button><button class="ll-btn" id="ll-clear">Clear</button><label><input id="ll-use-vocals" type="checkbox" checked> Prefer vocals stem</label><label>Language <input id="ll-lang" list="ll-languages" value="auto" style="width:100px"><datalist id="ll-languages"><option value="auto">Auto detect</option><option value="id">Indonesian</option><option value="minang">Minangkabau (uses Indonesian)</option></datalist></label></div>
   <div class="ll-provider">
     <div class="ll-row"><label>AI Provider <select id="ll-provider"><option value="gemini">Gemini</option><option value="openai">OpenAI</option><option value="claude">Claude</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="custom">MUSE/Muze / Custom OpenAI-compatible</option></select></label><label>Model <input id="ll-model" value="gemini-2.5-flash" style="width:180px"></label></div>
     <div class="ll-row"><label>API Key <input id="ll-key" type="password" placeholder="session only" style="width:250px"></label><label>Custom URL <input id="ll-url" placeholder="https://.../v1/chat/completions" style="width:290px"></label></div>
@@ -99,7 +99,12 @@ export function mountLyricLabPanel(opts={}){
     let p=null;if($('#ll-use-vocals').checked)p=await opts.getVocalsPath?.();if(!p)p=await opts.getOriginalPath?.();if(!p)throw new Error('Load a song first');
     status('Transcribing lyrics… first model download may take time.');
     const lang=$('#ll-lang').value.trim();const r=await window.electronAPI?.lyricTranscribe?.(p,lang==='auto'?null:lang);if(!r?.success)throw new Error(r?.error||'transcription failed');
-    $('#ll-original').value=r.text||'';$('#ll-source-mode').textContent='Source: extracted from audio';status('Lyrics extracted • '+(r.language||'auto')+' • '+(r.segments?.length||0)+' segments.');
+    if(!r.text?.trim())throw new Error('No lyrics recognized. Try selecting the language or preparing a vocals stem.');
+    $('#ll-original').value=r.text;
+    $('#ll-source-mode').textContent='Source: extracted from audio';
+    const details=(r.language||'auto')+' • '+(r.segments?.length||0)+' segments.';
+    const needsReview=r.partial||(String(lang||'auto').toLowerCase()==='auto'&&r.language_probability<0.5);
+    status(needsReview?'Review transcript • '+details+' Try selecting the language or preparing a vocals stem.':'Lyrics extracted • '+details);
     $('#ll-local-analyze').click();
   }catch(e){status('Extract failed: '+e.message);}finally{b.disabled=false;}};
   $('#ll-local-analyze').onclick=()=>{const txt=$('#ll-original').value,r=heuristicLyricAnalysis(txt),g=heuristicGenre(txt);$('#ll-score').textContent='AI-style indicators: '+r.score+'/100';$('#ll-genre').textContent=g.genre;$('#ll-subgenre').textContent=g.subgenre;$('#ll-mood').textContent=g.mood;$('#ll-flags').innerHTML=r.flags.length?r.flags.map(x=>'• '+esc(x)).join('<br>'):'No strong repetitive/generic style flags found.';window.__lyricGenre=g;};
